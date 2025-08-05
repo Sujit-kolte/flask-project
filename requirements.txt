@@ -1,11 +1,15 @@
 flask
 flask-socketio
 eventlet
-opencv-python
-numpy
+
+
 ultralytics
 shapely
 twilio
 python-dotenv
 gunicorn
-deepface
+
+deepface==0.0.79  # Latest version (as of 2025)
+tensorflow==2.12.0  # Or tensorflow-cpu if you don't need GPU
+numpy==1.24.3  # Explicitly specify to avoid conflicts
+opencv-python==4.8.0
