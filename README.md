@@ -1,2 +1,3 @@
-# 1. run the python server.py
-# 2. Go to http://localhost:3000/
+# AI Safety Officer
+
+This project monitors danger zones and sends alerts using YOLO, Flask, and Twilio.
