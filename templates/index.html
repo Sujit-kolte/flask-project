@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SafeSite - Live Monitoring</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+    <style>
+      :root {
+        --background-color: #f8f9fa;
+        --sidebar-bg: #ffffff;
+        --card-bg: #ffffff;
+        --primary-text: #212529;
+        --secondary-text: #6c757d;
+        --accent-color: #fd7e14;
+        --safe-color: #20c997;
+        --danger-color: #dc3545;
+        --info-color: #0d6efd;
+        --border-color: #dee2e6;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Poppins", sans-serif;
+        background-color: var(--background-color);
+        color: var(--primary-text);
+        display: flex;
+      }
+
+      /* --- Sidebar --- */
+      .sidebar {
+        width: 260px;
+        height: 100vh;
+        background-color: var(--sidebar-bg);
+        border-right: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        padding: 24px;
+        position: fixed;
+        top: 0;
+        left: 0;
+      }
+
+      .sidebar .logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-bottom: 40px;
+      }
+
+      .sidebar .logo .fa-shield-halved {
+        color: var(--info-color);
+      }
+
+      .sidebar .nav-links {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .sidebar .nav-links a {
+        text-decoration: none;
+        color: var(--secondary-text);
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border-radius: 8px;
+        transition: all 0.2s ease;
+      }
+
+      .sidebar .nav-links a.active,
+      .sidebar .nav-links a:hover {
+        background-color: var(--info-color);
+        color: #fff;
+      }
+
+      .sidebar-actions {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .sidebar-actions .admin-alert-btn {
+        background-color: var(--accent-color);
+        color: #fff;
+        border: none;
+        padding: 12px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .sidebar-actions .notification-btn {
+        background: #e9ecef;
+        border: none;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
+        cursor: pointer;
+        align-self: flex-start;
+      }
+
+      /* --- Main Content --- */
+      .main-content {
+        flex-grow: 1;
+        margin-left: 260px; /* Same as sidebar width */
+        padding: 24px;
+      }
+
+      .top-nav {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        margin-bottom: 24px;
+      }
+
+      .user-avatar {
+        width: 40px;
+        height: 40px;
+        background-color: var(--info-color);
+        color: #fff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+      }
+
+      h1.page-title {
+        font-size: 1.8rem;
+        margin-bottom: 24px;
+      }
+
+      /* --- Camera and Controls --- */
+      .video-section {
+        background-color: var(--card-bg);
+        border-radius: 16px;
+        padding: 20px;
+        border: 1px solid var(--border-color);
+        margin-bottom: 24px;
+      }
+
+      .video-container {
+        position: relative;
+        background-color: #000;
+        border-radius: 12px;
+        overflow: hidden;
+        margin-bottom: 16px;
+      }
+
+      img#video,
+      #drawingCanvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      #drawingCanvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        pointer-events: none;
+      }
+
+      .drawing-active #drawingCanvas {
+        pointer-events: auto;
+        cursor: crosshair;
+      }
+
+      .drawing-active img#video {
+        opacity: 0.7;
+      }
+
+      .video-controls {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+      }
+
+      .btn {
+        padding: 10px 24px;
+        font-size: 0.9rem;
+        font-family: "Poppins", sans-serif;
+        font-weight: 600;
+        border-radius: 8px;
+        cursor: pointer;
+        border: 1px solid var(--border-color);
+        background-color: var(--card-bg);
+        transition: all 0.2s ease;
+      }
+
+      #drawBtn {
+        background-color: var(--info-color);
+        border-color: var(--info-color);
+        color: #fff;
+      }
+
+      #drawBtn.active {
+        background-color: var(--danger-color);
+        border-color: var(--danger-color);
+      }
+
+      /* --- Dashboard Stats and Actions --- */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 24px;
+      }
+
+      .status-card {
+        background-color: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .status-card.highlight-safe {
+        border-left: 5px solid var(--safe-color);
+      }
+
+      .status-card.highlight-danger {
+        border-left: 5px solid var(--danger-color);
+      }
+
+      .status-card .label {
+        font-size: 1rem;
+        font-weight: 500;
+        color: var(--secondary-text);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .status-card .value {
+        font-size: 2.2rem;
+        font-weight: 700;
+        color: var(--primary-text);
+      }
+
+      .sos-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+        background-color: #fff5f5;
+      }
+
+      #sosBtn {
+        width: 100%;
+        background-color: var(--danger-color);
+        color: white;
+        border-color: var(--danger-color);
+        font-size: 1rem;
+        padding: 14px;
+      }
+
+      #sosBtn.countdown {
+        background: #fff8e1;
+        color: #c77700;
+        border-color: #c77700;
+        cursor: not-allowed;
+      }
+
+      #sosBtn.cancel {
+        background: var(--info-color);
+        color: #fff;
+        border-color: var(--info-color);
+      }
+
+      /* --- Styles for the Alert System Toggle Button --- */
+      #alarmBtn {
+        padding: 14px;
+        font-size: 1rem;
+        color: white;
+        border: none;
+      }
+
+      #alarmBtn.off {
+        background-color: var(--danger-color);
+      }
+
+      #alarmBtn.on {
+        background-color: var(--safe-color);
+      }
+
+      /* Responsive Design */
+      @media (max-width: 992px) {
+        .sidebar {
+          transform: translateX(-100%);
+          /* In a real app, you'd add JS to toggle this for a hamburger menu */
+        }
+        .main-content {
+          margin-left: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sidebar">
+      <div class="logo">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>SafeSite</span>
+      </div>
+      <ul class="nav-links">
+        <li>
+          <a href="#"
+            ><i class="fa-solid fa-table-cells-large"></i> Dashboard</a
+          >
+        </li>
+        <li>
+          <a href="#" class="active"
+            ><i class="fa-solid fa-video"></i> Live Camera</a
+          >
+        </li>
+      </ul>
+    </div>
+
+    <div class="main-content">
+      <h1 class="page-title">Live Camera Monitoring</h1>
+
+      <div class="video-section">
+        <div class="video-container" id="videoContainer">
+          <img
+            id="video"
+            src="https://placehold.co/720x480/000000/FFF?text=Loading+Camera..." />
+          <canvas id="drawingCanvas" width="720" height="480"></canvas>
+        </div>
+        <div class="video-controls">
+          <button class="btn" id="drawBtn">
+            <i class="fa-solid fa-draw-polygon"></i> Start Drawing
+          </button>
+          <button class="btn" id="clearBtn">
+            <i class="fa-solid fa-trash-can"></i> Clear Polygon
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="status-card highlight-safe" id="zone-status-card">
+          <span class="label"
+            ><i class="fa-solid fa-shield-check"></i> Zone Status</span
+          >
+          <span class="value" id="alert-text">Safe</span>
+        </div>
+        <div class="status-card">
+          <span class="label"
+            ><i class="fa-solid fa-power-off"></i> Alert System</span
+          >
+          <button class="btn" id="alarmBtn">System is OFF</button>
+        </div>
+        <div class="status-card">
+          <span class="label"
+            ><i class="fa-solid fa-users"></i> People Detected</span
+          >
+          <span class="value" id="count">0</span>
+        </div>
+        <div class="status-card">
+          <span class="label"
+            ><i class="fa-solid fa-clock"></i> Last Update</span
+          >
+          <span class="value" id="last-update">--:--:--</span>
+        </div>
+        <div class="status-card sos-card">
+          <span class="label"
+            ><i class="fa-solid fa-life-ring"></i> Emergency Action</span
+          >
+          <button class="btn" id="sosBtn">🚨 Send SOS Alert</button>
+        </div>
+
+        <div class="status-card">
+          <span class="label"
+            ><i class="fa-solid fa-user"></i> Recognized Person</span
+          >
+          <span class="value" id="person-name">Unknown</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const audio = new Audio("static/alarm.mp3");
+      let isAlertSysOn = false;
+      let isDrawing = false;
+      let polygonPoints = [];
+      let sosCountdown = null;
+      let sosTimer = null;
+      const canvas = document.getElementById("drawingCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const socket = io();
+      const video = document.getElementById("video");
+      const countText = document.getElementById("count");
+      const alertText = document.getElementById("alert-text");
+      const lastUpdateText = document.getElementById("last-update");
+      const zoneStatusCard = document.getElementById("zone-status-card");
+
+      const videoContainer = document.getElementById("videoContainer");
+      const drawBtn = document.getElementById("drawBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const sosBtn = document.getElementById("sosBtn");
+      const alarmBtn = document.getElementById("alarmBtn");
+
+      // Existing socket.on("sos_alert", ...) ends here
+
+      // --- Recognized Person Handler ---
+      const personNameElement = document.getElementById("person-name");
+
+      socket.on("recognized_person", (data) => {
+        const names = data.names || [];
+        personNameElement.innerText =
+          names.length > 0 ? names.join(", ") : "Unknown";
+      });
+
+      // --- Alert System Toggle Button Logic ---
+      function setAlarmButtonState() {
+        if (isAlertSysOn) {
+          alarmBtn.classList.remove("off");
+          alarmBtn.classList.add("on");
+          alarmBtn.innerHTML =
+            '<i class="fa-solid fa-shield-check"></i> System is ON';
+        } else {
+          alarmBtn.classList.remove("on");
+          alarmBtn.classList.add("off");
+          alarmBtn.innerHTML =
+            '<i class="fa-solid fa-shield-xmark"></i> System is OFF';
+        }
+      }
+
+      alarmBtn.addEventListener("click", () => {
+        isAlertSysOn = !isAlertSysOn;
+        setAlarmButtonState();
+        socket.emit("toggle_alert_system", { enabled: isAlertSysOn });
+      });
+
+      setAlarmButtonState();
+
+      function updateTime() {
+        const now = new Date();
+        lastUpdateText.innerText = now.toLocaleTimeString();
+      }
+      setInterval(updateTime, 1000);
+
+      // --- SOS Logic ---
+
+      function startSOSCountdown() {
+        let countdown = 5;
+        sosBtn.classList.add("countdown");
+
+        function updateCountdown() {
+          if (countdown > 0) {
+            sosBtn.innerHTML = `⏳ Cancel (${countdown}s)`;
+            countdown--;
+            sosCountdown = setTimeout(updateCountdown, 1000);
+          } else {
+            triggerSOS();
+          }
+        }
+        updateCountdown();
+      }
+
+      function cancelSOS() {
+        if (sosCountdown) clearTimeout(sosCountdown);
+        if (sosTimer) clearTimeout(sosTimer);
+        sosCountdown = null;
+        sosTimer = null;
+
+        sosBtn.classList.remove("countdown", "cancel");
+        sosBtn.innerHTML = "🚨 Send SOS Alert";
+      }
+
+      function triggerSOS() {
+        sosBtn.classList.remove("countdown");
+        sosBtn.classList.add("cancel");
+        sosBtn.innerHTML = "🔴 SOS SENT!";
+        audio.play();
+
+        // This is where the event is sent to the backend to make the call
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) =>
+              socket.emit("sos_triggered", {
+                message: "SOS ALERT!",
+                location: {
+                  latitude: pos.coords.latitude,
+                  longitude: pos.coords.longitude,
+                },
+              }),
+            () =>
+              socket.emit("sos_triggered", {
+                message: "SOS ALERT!",
+                location: null,
+              }),
+          );
+        } else {
+          socket.emit("sos_triggered", {
+            message: "SOS ALERT!",
+            location: null,
+          });
+        }
+        fetch("/call", { method: "POST" })
+          .then((res) => res.json())
+          .then((data) => console.log("Call response:", data))
+          .catch((err) => console.error("Call failed:", err));
+
+        sosTimer = setTimeout(cancelSOS, 3000);
+      }
+
+      // REVISED event listener for SOS button
+      sosBtn.addEventListener("click", () => {
+        if (sosBtn.classList.contains("countdown")) {
+          cancelSOS();
+        } else if (!sosBtn.classList.contains("cancel")) {
+          // REMOVED the fetch("/call") from here.
+          startSOSCountdown();
+        }
+      });
+
+      // --- Drawing Logic ---
+
+      drawBtn.addEventListener("click", () => {
+        isDrawing = !isDrawing;
+        videoContainer.classList.toggle("drawing-active", isDrawing);
+        drawBtn.classList.toggle("active", isDrawing);
+        drawBtn.innerHTML = isDrawing
+          ? '<i class="fa-solid fa-stop"></i> Stop Drawing'
+          : '<i class="fa-solid fa-draw-polygon"></i> Start Drawing';
+        if (isDrawing) {
+          polygonPoints = [];
+          clearCanvas();
+        } else if (polygonPoints.length >= 3) {
+          socket.emit("update_polygon", { points: polygonPoints });
+        }
+      });
+
+      clearBtn.addEventListener("click", () => {
+        polygonPoints = [];
+        clearCanvas();
+        socket.emit("clear_polygon", {});
+      });
+
+      function clearCanvas() {
+        const canvasRect = canvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, canvasRect.width, canvasRect.height);
+      }
+
+      function drawPolygon() {
+        const canvasRect = canvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, canvasRect.width, canvasRect.height);
+
+        if (polygonPoints.length < 2) return;
+
+        ctx.strokeStyle = "#00ff00";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        polygonPoints.forEach((pt, i) =>
+          i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y),
+        );
+
+        if (polygonPoints.length >= 3) {
+          ctx.closePath();
+          ctx.fillStyle = "rgba(0, 255, 0, 0.2)";
+          ctx.fill();
+        }
+
+        ctx.stroke();
+      }
+
+      canvas.addEventListener("click", (e) => {
+        if (!isDrawing) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        polygonPoints.push({
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY,
+        });
+        drawPolygon();
+      });
+
+      // --- Socket Event Handlers ---
+
+      socket.on("video_frame", (data) => {
+        video.src = "data:image/jpeg;base64," + data.image;
+        countText.innerText = data.count;
+
+        const isAlert = data.alert && isAlertSysOn;
+        alertText.innerText = data.alert ? "Danger" : "Safe";
+
+        zoneStatusCard.classList.toggle("highlight-safe", !data.alert);
+        zoneStatusCard.classList.toggle("highlight-danger", data.alert);
+
+        if (isAlert) {
+          document.body.style.backgroundColor = "var(--danger-color)";
+          audio.play();
+          setTimeout(() => {
+            document.body.style.backgroundColor = "var(--background-color)";
+            audio.pause();
+            audio.currentTime = 0;
+          }, 5000);
+        }
+      });
+
+      socket.on("sos_alert", (data) => {
+        const notification = document.createElement("div");
+        notification.innerHTML = `🚨 EMERGENCY SOS! ${data.message}`;
+        notification.style.position = "fixed";
+        notification.style.top = "20px";
+        notification.style.right = "20px";
+        notification.style.padding = "15px";
+        notification.style.background = "var(--danger-color)";
+        notification.style.color = "white";
+        notification.style.borderRadius = "8px";
+        notification.style.zIndex = "1000";
+        document.body.appendChild(notification);
+        setTimeout(() => notification.remove(), 10000);
+      });
+    </script>
+  </body>
+</html>
