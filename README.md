@@ -1,3 +1,3 @@
-# AI Safety Officer
+# flask-project
 
-This project monitors danger zones and sends alerts using YOLO, Flask, and Twilio.
+ai-safety officer
